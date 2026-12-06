@@ -17,10 +17,31 @@ import org.junit.Test
 class EstadosYPermisosTest {
 
     @Test
-    fun soloIngenieroYJefeFormalizan() {
+    fun soloElIngenieroFormalizaYObserva() {
         assertFalse(TransicionesEstado.permitida(EstadoProtocolo.REGISTRADO_TERRENO, EstadoProtocolo.FORMALIZADO, Rol.TECNICO))
+        assertFalse(TransicionesEstado.permitida(EstadoProtocolo.REGISTRADO_TERRENO, EstadoProtocolo.FORMALIZADO, Rol.JEFE_TECNICO))
         assertTrue(TransicionesEstado.permitida(EstadoProtocolo.REGISTRADO_TERRENO, EstadoProtocolo.FORMALIZADO, Rol.INGENIERO))
-        assertTrue(TransicionesEstado.permitida(EstadoProtocolo.REGISTRADO_TERRENO, EstadoProtocolo.FORMALIZADO, Rol.JEFE_TECNICO))
+        assertTrue(TransicionesEstado.permitida(EstadoProtocolo.REGISTRADO_TERRENO, EstadoProtocolo.OBSERVADO, Rol.INGENIERO))
+        assertFalse(TransicionesEstado.permitida(EstadoProtocolo.REGISTRADO_TERRENO, EstadoProtocolo.OBSERVADO, Rol.JEFE_TECNICO))
+    }
+
+    @Test
+    fun soloElIngenieroAnulaYElJefeNo() {
+        assertTrue(TransicionesEstado.permitida(EstadoProtocolo.BORRADOR, EstadoProtocolo.ANULADO, Rol.INGENIERO))
+        assertFalse(TransicionesEstado.permitida(EstadoProtocolo.BORRADOR, EstadoProtocolo.ANULADO, Rol.JEFE_TECNICO))
+        assertFalse(TransicionesEstado.permitida(EstadoProtocolo.BORRADOR, EstadoProtocolo.ANULADO, Rol.TECNICO))
+    }
+
+    @Test
+    fun soloElIngenieroCreaVisitasYSoloElJefeGestionaPersonal() {
+        assertTrue(PermisosRol.tiene(Rol.INGENIERO, Permiso.CREAR_VISITA))
+        assertFalse(PermisosRol.tiene(Rol.TECNICO, Permiso.CREAR_VISITA))
+        assertFalse(PermisosRol.tiene(Rol.JEFE_TECNICO, Permiso.CREAR_VISITA))
+        assertFalse(PermisosRol.tiene(Rol.CLIENTE, Permiso.CREAR_VISITA))
+        assertTrue(PermisosRol.tiene(Rol.JEFE_TECNICO, Permiso.GESTIONAR_PERSONAL))
+        assertFalse(PermisosRol.tiene(Rol.INGENIERO, Permiso.GESTIONAR_PERSONAL))
+        assertFalse(PermisosRol.tiene(Rol.JEFE_TECNICO, Permiso.FORMALIZAR_OBSERVAR))
+        assertTrue(PermisosRol.tiene(Rol.INGENIERO, Permiso.FORMALIZAR_OBSERVAR))
     }
 
     @Test

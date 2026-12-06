@@ -88,4 +88,34 @@ class ValidacionesTest {
         assertNull(Validaciones.clave("Induztek2026"))
         assertNotNull(Validaciones.clave(""))
     }
+
+    @Test
+    fun claveNuevaExigeLargoMinimo() {
+        assertNull(Validaciones.claveNueva("abcdef"))
+        assertNotNull(Validaciones.claveNueva("abc"))
+        assertNotNull(Validaciones.claveNueva(""))
+    }
+
+    @Test
+    fun repetirClaveDebeCoincidir() {
+        assertNull(Validaciones.repetirClave("abcdef", "abcdef"))
+        assertNotNull(Validaciones.repetirClave("abcdef", "abcdeg"))
+    }
+
+    @Test
+    fun codigoDeRecuperacionTieneSeisDigitos() {
+        assertNull(Validaciones.codigo("123456"))
+        assertNull(Validaciones.codigo(" 123456 "))
+        assertNotNull(Validaciones.codigo("12345"))
+        assertNotNull(Validaciones.codigo("12a456"))
+        assertNotNull(Validaciones.codigo(""))
+    }
+
+    @Test
+    fun telefonoEsOpcionalPeroDebeSerValido() {
+        assertNull(Validaciones.telefono(""))
+        assertNull(Validaciones.telefono("+56 9 1234 5678"))
+        assertNotNull(Validaciones.telefono("abc"))
+        assertNotNull(Validaciones.telefono("123"))
+    }
 }
