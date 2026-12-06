@@ -6,19 +6,9 @@ import com.example.induztekprotocolos.data.remoto.Red
 
 object Servicios {
 
-    private var urlActual: String? = null
-    private var apiActual: InduztekApi? = null
+    private val cliente: InduztekApi by lazy { Red.crearApi(ConfigServidor.leer()) }
 
-    @Synchronized
-    fun api(context: Context): InduztekApi {
-        val url = ConfigServidor(context).leer()
-        val existente = apiActual
-        if (existente != null && url == urlActual) return existente
-        val nueva = Red.crearApi(url)
-        apiActual = nueva
-        urlActual = url
-        return nueva
-    }
+    fun api(@Suppress("UNUSED_PARAMETER") context: Context): InduztekApi = cliente
 
     fun proveedorApi(context: Context): () -> InduztekApi {
         val aplicacion = context.applicationContext

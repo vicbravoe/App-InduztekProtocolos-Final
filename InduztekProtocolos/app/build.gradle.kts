@@ -18,7 +18,8 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        buildConfigField("String", "URL_SERVIDOR", "\"http://10.0.2.2:8080/\"")
+        val urlServidor = (project.findProperty("urlServidor") as String?) ?: "http://10.0.2.2:8080/"
+        buildConfigField("String", "URL_SERVIDOR", "\"$urlServidor\"")
     }
 
     signingConfigs {
@@ -78,4 +79,5 @@ dependencies {
 
     testImplementation(kotlin("test"))
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
 }
