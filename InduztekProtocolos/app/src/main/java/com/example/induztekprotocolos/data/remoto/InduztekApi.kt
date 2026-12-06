@@ -22,6 +22,21 @@ interface InduztekApi {
     @POST("api/usuarios/login")
     suspend fun login(@Body credenciales: CredencialesDto): Usuario
 
+    @POST("api/usuarios")
+    suspend fun crearUsuario(@Body usuario: NuevoUsuarioDto): Usuario
+
+    @POST("api/usuarios/recuperacion/solicitar")
+    suspend fun solicitarRecuperacion(@Body cuerpo: SolicitudRecuperacionDto)
+
+    @POST("api/usuarios/recuperacion/confirmar")
+    suspend fun confirmarRecuperacion(@Body cuerpo: ConfirmacionRecuperacionDto)
+
+    @PUT("api/usuarios/{id}/clave")
+    suspend fun cambiarClave(@Path("id") id: Long, @Body cuerpo: CambioClaveDto)
+
+    @PUT("api/usuarios/{id}/perfil")
+    suspend fun actualizarPerfil(@Path("id") id: Long, @Body cuerpo: PerfilDto): Usuario
+
     @GET("api/usuarios/{id}")
     suspend fun usuario(@Path("id") id: Long): Usuario
 
@@ -50,7 +65,7 @@ interface InduztekApi {
     suspend fun crearInstrumento(@Body instrumento: Instrumento): Instrumento
 
     @GET("api/visitas")
-    suspend fun visitas(): List<VisitaResumenDto>
+    suspend fun visitas(@Query("idParticipante") idParticipante: Long?): List<VisitaResumenDto>
 
     @GET("api/visitas/{id}")
     suspend fun visita(@Path("id") id: Long): Visita

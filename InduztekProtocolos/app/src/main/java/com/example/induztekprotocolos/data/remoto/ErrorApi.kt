@@ -5,7 +5,7 @@ import com.google.gson.JsonParseException
 
 object ErrorApi {
 
-    const val SIN_CONEXION = "No hay conexión con el servidor. Revisa la dirección del servidor y tu red"
+    const val SIN_CONEXION = "No hay conexión con el servidor. Revisa tu red e inténtalo de nuevo"
     const val RESPUESTA_INVALIDA = "El servidor respondió algo que la app no entiende"
 
     fun mensaje(codigo: Int, cuerpo: String?): String {

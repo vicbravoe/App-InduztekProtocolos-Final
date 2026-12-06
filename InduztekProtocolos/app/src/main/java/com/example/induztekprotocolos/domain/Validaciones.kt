@@ -55,6 +55,29 @@ object Validaciones {
 
     fun clave(texto: String): String? = if (texto.isEmpty()) "La contraseña es obligatoria" else null
 
+    const val LARGO_MINIMO_CLAVE = 6
+
+    fun claveNueva(texto: String): String? = when {
+        texto.isEmpty() -> "La contraseña es obligatoria"
+        texto.length < LARGO_MINIMO_CLAVE -> "Debe tener al menos $LARGO_MINIMO_CLAVE caracteres"
+        else -> null
+    }
+
+    fun repetirClave(clave: String, repetida: String): String? =
+        if (clave != repetida) "Las contraseñas no coinciden" else null
+
+    fun codigo(texto: String): String? = when {
+        texto.isBlank() -> "Escribe el código que llegó a tu correo"
+        !texto.trim().matches(Regex("^\\d{6}$")) -> "El código tiene 6 dígitos"
+        else -> null
+    }
+
+    fun telefono(texto: String): String? = when {
+        texto.isBlank() -> null
+        !texto.trim().matches(Regex("^[+0-9 ()-]{7,20}$")) -> "Teléfono inválido (ej: +56 9 1234 5678)"
+        else -> null
+    }
+
     fun nombre(texto: String, etiqueta: String = "El nombre"): String? = when {
         texto.isBlank() -> "$etiqueta es obligatorio"
         texto.trim().length < 3 -> "$etiqueta debe tener al menos 3 caracteres"

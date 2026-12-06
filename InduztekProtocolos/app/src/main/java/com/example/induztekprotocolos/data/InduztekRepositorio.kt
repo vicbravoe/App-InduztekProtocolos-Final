@@ -2,14 +2,19 @@ package com.example.induztekprotocolos.data
 
 import com.example.induztekprotocolos.data.remoto.AmbienteDto
 import com.example.induztekprotocolos.data.remoto.CambioEstadoDto
+import com.example.induztekprotocolos.data.remoto.CambioClaveDto
 import com.example.induztekprotocolos.data.remoto.CierreVisitaDto
+import com.example.induztekprotocolos.data.remoto.ConfirmacionRecuperacionDto
 import com.example.induztekprotocolos.data.remoto.CredencialesDto
 import com.example.induztekprotocolos.data.remoto.ErrorApi
 import com.example.induztekprotocolos.data.remoto.EvidenciaDto
 import com.example.induztekprotocolos.data.remoto.InduztekApi
 import com.example.induztekprotocolos.data.remoto.NuevoProtocoloDto
+import com.example.induztekprotocolos.data.remoto.NuevoUsuarioDto
+import com.example.induztekprotocolos.data.remoto.PerfilDto
 import com.example.induztekprotocolos.data.remoto.ProtocoloDetalleDto
 import com.example.induztekprotocolos.data.remoto.ResultadoPruebaDto
+import com.example.induztekprotocolos.data.remoto.SolicitudRecuperacionDto
 import com.example.induztekprotocolos.domain.CatalogoPruebas
 import com.example.induztekprotocolos.domain.ErrorNegocio
 import com.example.induztekprotocolos.domain.EstadoProtocolo
@@ -67,6 +72,44 @@ class InduztekRepositorio(private val proveedorApi: () -> InduztekApi) {
         return llamar { api.login(CredencialesDto(correo.trim(), clave)) }
     }
 
+    suspend fun solicitarRecuperacion(correo: String) {
+        Validaciones.correo(correo)?.let { throw ErrorNegocio(it) }
+        llamar { api.solicitarRecuperacion(SolicitudRecuperacionDto(correo.trim())) }
+    }
+
+    suspend fun confirmarRecuperacion(correo: String, codigo: String, claveNueva: String, repetida: String) {
+        Validaciones.correo(correo)?.let { throw ErrorNegocio(it) }
+        Validaciones.codigo(codigo)?.let { throw ErrorNegocio(it) }
+        Validaciones.claveNueva(claveNueva)?.let { throw ErrorNegocio(it) }
+        Validaciones.repetirClave(claveNueva, repetida)?.let { throw ErrorNegocio(it) }
+        llamar { api.confirmarRecuperacion(ConfirmacionRecuperacionDto(correo.trim(), codigo.trim(), claveNueva)) }
+    }
+
+    suspend fun cambiarClave(idUsuario: Long, claveActual: String, claveNueva: String, repetida: String) {
+        Validaciones.clave(claveActual)?.let { throw ErrorNegocio(it) }
+        Validaciones.claveNueva(claveNueva)?.let { throw ErrorNegocio(it) }
+        Validaciones.repetirClave(claveNueva, repetida)?.let { throw ErrorNegocio(it) }
+        if (claveActual == claveNueva) throw ErrorNegocio("La nueva contraseña debe ser distinta de la actual")
+        llamar { api.cambiarClave(idUsuario, CambioClaveDto(claveActual, claveNueva)) }
+    }
+
+    suspend fun actualizarPerfil(idUsuario: Long, nombre: String, correo: String, telefono: String): Usuario {
+        Validaciones.nombre(nombre)?.let { throw ErrorNegocio(it) }
+        Validaciones.correo(correo)?.let { throw ErrorNegocio(it) }
+        Validaciones.telefono(telefono)?.let { throw ErrorNegocio(it) }
+        return llamar { api.actualizarPerfil(idUsuario, PerfilDto(nombre.trim(), correo.trim(), telefono.trim())) }
+    }
+
+    suspend fun registrarPersonal(rol: Rol, rut: String, nombre: String, correo: String, telefono: String, clave: String): Usuario {
+        if (rol != Rol.TECNICO && rol != Rol.INGENIERO) throw ErrorNegocio("Solo se pueden registrar técnicos o ingenieros")
+        Validaciones.rut(rut)?.let { throw ErrorNegocio(it) }
+        Validaciones.nombre(nombre)?.let { throw ErrorNegocio(it) }
+        Validaciones.correo(correo)?.let { throw ErrorNegocio(it) }
+        Validaciones.telefono(telefono)?.let { throw ErrorNegocio(it) }
+        Validaciones.claveNueva(clave)?.let { throw ErrorNegocio(it) }
+        return llamar { api.crearUsuario(NuevoUsuarioDto(rol, Rut.formatear(rut), nombre.trim(), correo.trim(), telefono.trim(), clave)) }
+    }
+
     suspend fun listarUsuariosActivos(): List<Usuario> = llamar { api.usuarios(null, true) }
 
     suspend fun listarPersonalPorRol(rol: Rol): List<Usuario> = llamar { api.usuarios(rol.name, true) }
@@ -103,9 +146,10 @@ class InduztekRepositorio(private val proveedorApi: () -> InduztekApi) {
     suspend fun calibracionVigente(idInstrumento: Long, fecha: Long = System.currentTimeMillis()): Boolean =
         (buscarInstrumento(idInstrumento)?.fechaVencimiento ?: 0L) >= fecha
 
-    suspend fun listarVisitas(): List<VisitaResumen> {
+    suspend fun listarVisitas(usuario: Usuario? = null): List<VisitaResumen> {
         val nombres = listarInstalaciones().associate { it.id to it.nombre }
-        return llamar { api.visitas() }.map {
+        val idParticipante = usuario?.takeIf { it.rol == Rol.TECNICO }?.id
+        return llamar { api.visitas(idParticipante) }.map {
             VisitaResumen(it.visita, nombres[it.visita.idInstalacion] ?: "—", it.totalProtocolos, it.formalizados)
         }
     }
@@ -113,6 +157,7 @@ class InduztekRepositorio(private val proveedorApi: () -> InduztekApi) {
     suspend fun buscarVisita(id: Long): Visita? = buscar { api.visita(id) }
 
     suspend fun iniciarVisita(idInstalacion: Long, tipo: TipoVisita, idIngeniero: Long, participantes: List<Long>): Long {
+        if (participantes.isEmpty()) throw ErrorNegocio("Asigna al menos un técnico a la visita")
         val nueva = Visita(
             numeroOt = GeneradorNumeros.numeroOt(),
             idInstalacion = idInstalacion,
@@ -151,7 +196,7 @@ class InduztekRepositorio(private val proveedorApi: () -> InduztekApi) {
     }
 
     fun puedeEditar(protocolo: Protocolo, usuario: Usuario): Boolean =
-        TransicionesEstado.editable(protocolo.estado) && (usuario.rol != Rol.TECNICO || usuario.id == protocolo.idUsuarioRegistra) && usuario.rol != Rol.CLIENTE
+        TransicionesEstado.editable(protocolo.estado) && (usuario.rol == Rol.INGENIERO || (usuario.rol == Rol.TECNICO && usuario.id == protocolo.idUsuarioRegistra))
 
     suspend fun guardarAmbiente(p: Protocolo, temperatura: Double, humedad: Double, descripcionMantenimiento: String?) {
         llamar { api.guardarAmbiente(p.id, AmbienteDto(temperatura, humedad, descripcionMantenimiento?.ifBlank { null })) }
