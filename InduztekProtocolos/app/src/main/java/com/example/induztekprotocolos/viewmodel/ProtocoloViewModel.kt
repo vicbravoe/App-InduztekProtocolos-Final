@@ -3,10 +3,12 @@ package com.example.induztekprotocolos.viewmodel
 import android.app.Application
 import android.graphics.Bitmap
 import android.net.Uri
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.induztekprotocolos.data.ClimaRepositorio
-import com.example.induztekprotocolos.data.ConvertidorImagen
+import com.example.induztekprotocolos.data.LectorImagen
+import com.example.induztekprotocolos.data.LectorImagenAndroid
 import com.example.induztekprotocolos.data.InduztekRepositorio
 import com.example.induztekprotocolos.data.Servicios
 import com.example.induztekprotocolos.data.remoto.RedClima
@@ -24,6 +26,7 @@ import com.example.induztekprotocolos.model.FormPrueba
 import com.example.induztekprotocolos.model.HistorialItem
 import com.example.induztekprotocolos.model.ProtocoloUiState
 import com.example.induztekprotocolos.model.Usuario
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -32,10 +35,23 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class ProtocoloViewModel(application: Application) : AndroidViewModel(application) {
+class ProtocoloViewModelFactory(private val application: Application) : ViewModelProvider.Factory {
 
-    private val repo = InduztekRepositorio(Servicios.proveedorApi(application))
-    private val climaRepo = ClimaRepositorio(RedClima.crear())
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T =
+        ProtocoloViewModel(
+            InduztekRepositorio(Servicios.proveedorApi(application)),
+            ClimaRepositorio(RedClima.crear()),
+            LectorImagenAndroid(application)
+        ) as T
+}
+
+class ProtocoloViewModel(
+    private val repo: InduztekRepositorio,
+    private val climaRepo: ClimaRepositorio,
+    private val lectorImagen: LectorImagen,
+    private val despachador: CoroutineDispatcher = Dispatchers.IO
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ProtocoloUiState())
     val uiState: StateFlow<ProtocoloUiState> = _uiState.asStateFlow()
@@ -147,13 +163,11 @@ class ProtocoloViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun onFotoCamara(foto: Bitmap) = lanzar {
-        guardarFoto(withContext(Dispatchers.Default) { ConvertidorImagen.aBytes(foto) })
+        guardarFoto(withContext(despachador) { lectorImagen.deBitmap(foto) })
     }
 
     fun onFotoGaleria(uri: Uri) = lanzar {
-        val bytes = withContext(Dispatchers.IO) {
-            ConvertidorImagen.desdeUri(getApplication<Application>(), uri)?.let { ConvertidorImagen.aBytes(it) }
-        }
+        val bytes = withContext(despachador) { lectorImagen.deUri(uri) }
         if (bytes == null) avisar("No se pudo leer la imagen elegida") else guardarFoto(bytes)
     }
 

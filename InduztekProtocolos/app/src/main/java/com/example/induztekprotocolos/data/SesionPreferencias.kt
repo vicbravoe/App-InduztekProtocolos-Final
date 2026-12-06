@@ -3,7 +3,7 @@ package com.example.induztekprotocolos.data
 import android.content.Context
 import androidx.core.content.edit
 
-class SesionPreferencias(context: Context) {
+class SesionPreferencias(context: Context) : AlmacenSesion {
 
     private val prefs = context.getSharedPreferences("sesion", Context.MODE_PRIVATE)
 
@@ -12,13 +12,13 @@ class SesionPreferencias(context: Context) {
         private const val SIN_SESION = -1L
     }
 
-    fun guardar(idUsuario: Long) {
+    override fun guardar(idUsuario: Long) {
         prefs.edit { putLong(CLAVE_ID_USUARIO, idUsuario) }
     }
 
-    fun leer(): Long = prefs.getLong(CLAVE_ID_USUARIO, SIN_SESION)
+    override fun leer(): Long = prefs.getLong(CLAVE_ID_USUARIO, SIN_SESION)
 
-    fun borrar() {
+    override fun borrar() {
         prefs.edit { remove(CLAVE_ID_USUARIO) }
     }
 }

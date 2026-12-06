@@ -1,13 +1,13 @@
 package com.example.induztekprotocolos.viewmodel
 
 import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.example.induztekprotocolos.data.ConfigServidor
+import com.example.induztekprotocolos.data.AlmacenSesion
 import com.example.induztekprotocolos.data.InduztekRepositorio
 import com.example.induztekprotocolos.data.Servicios
 import com.example.induztekprotocolos.data.SesionPreferencias
-import com.example.induztekprotocolos.data.remoto.Red
 import com.example.induztekprotocolos.domain.ErrorNegocio
 import com.example.induztekprotocolos.domain.Permiso
 import com.example.induztekprotocolos.domain.PermisosRol
@@ -28,11 +28,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-class InduztekViewModel(application: Application) : AndroidViewModel(application) {
+class InduztekViewModelFactory(private val application: Application) : ViewModelProvider.Factory {
 
-    private val repo = InduztekRepositorio(Servicios.proveedorApi(application))
-    private val sesion = SesionPreferencias(application)
-    private val config = ConfigServidor(application)
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T =
+        InduztekViewModel(InduztekRepositorio(Servicios.proveedorApi(application)), SesionPreferencias(application)) as T
+}
+
+class InduztekViewModel(
+    private val repo: InduztekRepositorio,
+    private val sesion: AlmacenSesion
+) : ViewModel() {
 
     private var pendientes = 0
 
@@ -41,9 +47,6 @@ class InduztekViewModel(application: Application) : AndroidViewModel(application
 
     private val _aviso = MutableStateFlow<String?>(null)
     val aviso: StateFlow<String?> = _aviso.asStateFlow()
-
-    private val _urlServidor = MutableStateFlow(config.leer())
-    val urlServidor: StateFlow<String> = _urlServidor.asStateFlow()
 
     private val _sesionLista = MutableStateFlow(false)
     val sesionLista: StateFlow<Boolean> = _sesionLista.asStateFlow()
@@ -78,6 +81,9 @@ class InduztekViewModel(application: Application) : AndroidViewModel(application
 
     private val _historial = MutableStateFlow<List<ProtocoloVista>>(emptyList())
     val historial: StateFlow<List<ProtocoloVista>> = _historial.asStateFlow()
+
+    private val _personal = MutableStateFlow<List<Usuario>>(emptyList())
+    val personal: StateFlow<List<Usuario>> = _personal.asStateFlow()
 
     private val _nombreEquipo = MutableStateFlow("Equipo")
     val nombreEquipo: StateFlow<String> = _nombreEquipo.asStateFlow()
@@ -121,6 +127,10 @@ class InduztekViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun avisar(texto: String) {
+        _aviso.value = texto
+    }
+
     fun avisoMostrado() {
         _aviso.value = null
     }
@@ -129,14 +139,6 @@ class InduztekViewModel(application: Application) : AndroidViewModel(application
         val id = sesion.leer()
         if (id > 0) _usuarioActual.value = repo.buscarUsuario(id)
         if (_usuarioActual.value != null) cargarListas()
-    }
-
-    fun guardarUrlServidor(texto: String): String? {
-        if (!Red.esUrlValida(texto)) return "La dirección no es válida (ej: http://192.168.1.10:8080)"
-        val url = Red.normalizarUrl(texto)
-        config.guardar(url)
-        _urlServidor.value = url
-        return null
     }
 
     fun iniciarSesion(correo: String, clave: String, alTerminar: (Res<Usuario>) -> Unit) {
@@ -152,6 +154,42 @@ class InduztekViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun solicitarRecuperacion(correo: String, alTerminar: (Res<Unit>) -> Unit) {
+        viewModelScope.launch { alTerminar(intentar { repo.solicitarRecuperacion(correo) }) }
+    }
+
+    fun confirmarRecuperacion(correo: String, codigo: String, claveNueva: String, repetida: String, alTerminar: (Res<Unit>) -> Unit) {
+        viewModelScope.launch { alTerminar(intentar { repo.confirmarRecuperacion(correo, codigo, claveNueva, repetida) }) }
+    }
+
+    fun cambiarClave(claveActual: String, claveNueva: String, repetida: String, alTerminar: (Res<Unit>) -> Unit) {
+        val usuario = _usuarioActual.value ?: return alTerminar(Res(error = "Inicia sesión primero"))
+        viewModelScope.launch { alTerminar(intentar { repo.cambiarClave(usuario.id, claveActual, claveNueva, repetida) }) }
+    }
+
+    fun actualizarPerfil(nombre: String, correo: String, telefono: String, alTerminar: (Res<Usuario>) -> Unit) {
+        val usuario = _usuarioActual.value ?: return alTerminar(Res(error = "Inicia sesión primero"))
+        viewModelScope.launch {
+            val r = intentar { repo.actualizarPerfil(usuario.id, nombre, correo, telefono) }
+            r.valor?.let { _usuarioActual.value = it }
+            alTerminar(r)
+        }
+    }
+
+    fun cargarPersonal() {
+        lanzar {
+            _personal.value = repo.listarPersonalPorRol(Rol.INGENIERO) + repo.listarPersonalPorRol(Rol.TECNICO)
+        }
+    }
+
+    fun registrarPersonal(rol: Rol, rut: String, nombre: String, correo: String, telefono: String, clave: String, alTerminar: (Res<Usuario>) -> Unit) {
+        viewModelScope.launch {
+            val r = intentar { repo.registrarPersonal(rol, rut, nombre, correo, telefono, clave) }
+            alTerminar(r)
+            if (r.ok) trabajar { _personal.value = repo.listarPersonalPorRol(Rol.INGENIERO) + repo.listarPersonalPorRol(Rol.TECNICO) }
+        }
+    }
+
     fun cerrarSesion() {
         _usuarioActual.value = null
         sesion.borrar()
@@ -160,7 +198,7 @@ class InduztekViewModel(application: Application) : AndroidViewModel(application
     fun puede(permiso: Permiso): Boolean = _usuarioActual.value?.let { PermisosRol.tiene(it.rol, permiso) } == true
 
     private suspend fun cargarListas() {
-        _visitas.value = repo.listarVisitas()
+        _visitas.value = repo.listarVisitas(_usuarioActual.value)
         _instrumentos.value = repo.listarInstrumentos()
         _porRevisar.value = repo.armarVistasPorRevisar()
         if (idDetalle != 0L) construirDetalle(idDetalle)
