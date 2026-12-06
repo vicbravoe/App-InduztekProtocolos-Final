@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,7 +24,6 @@ import com.example.induztekprotocolos.R
 import com.example.induztekprotocolos.domain.Validaciones
 import com.example.induztekprotocolos.ui.components.BarraSuperior
 import com.example.induztekprotocolos.ui.components.BotonPrincipal
-import com.example.induztekprotocolos.ui.components.BotonSecundario
 import com.example.induztekprotocolos.ui.components.CampoTexto
 import com.example.induztekprotocolos.ui.components.TarjetaSeccion
 import com.example.induztekprotocolos.ui.theme.Dimens
@@ -31,8 +31,7 @@ import com.example.induztekprotocolos.ui.theme.InduztekTheme
 
 @Composable
 fun LoginScreen(
-    urlServidor: String,
-    onGuardarUrl: (String) -> String?,
+    onRecuperar: () -> Unit,
     onEntrar: (String, String, (String?) -> Unit) -> Unit
 ) {
     var correo by remember { mutableStateOf("") }
@@ -40,8 +39,6 @@ fun LoginScreen(
     var errorCorreo by remember { mutableStateOf<String?>(null) }
     var errorClave by remember { mutableStateOf<String?>(null) }
     var errorGeneral by remember { mutableStateOf<String?>(null) }
-    var url by remember(urlServidor) { mutableStateOf(urlServidor) }
-    var errorUrl by remember { mutableStateOf<String?>(null) }
 
     fun intentarEntrar() {
         errorCorreo = Validaciones.correo(correo)
@@ -98,14 +95,9 @@ fun LoginScreen(
                     onClick = { intentarEntrar() },
                     modifier = Modifier.fillMaxWidth()
                 )
-            }
-            TarjetaSeccion(titulo = "Servidor") {
-                CampoTexto(url, { url = it; errorUrl = null }, "Dirección del API Gateway", R.drawable.ic_lista, error = errorUrl, tipoTeclado = KeyboardType.Uri)
-                BotonSecundario(
-                    texto = "Guardar y reconectar",
-                    onClick = { errorUrl = onGuardarUrl(url) },
-                    modifier = Modifier.fillMaxWidth()
-                )
+                TextButton(onClick = onRecuperar, modifier = Modifier.fillMaxWidth()) {
+                    Text("¿Olvidaste tu contraseña?")
+                }
             }
         }
     }
@@ -116,8 +108,7 @@ fun LoginScreen(
 private fun LoginPreview() {
     InduztekTheme {
         LoginScreen(
-            urlServidor = "http://10.0.2.2:8080/",
-            onGuardarUrl = { null },
+            onRecuperar = {},
             onEntrar = { _, _, _ -> }
         )
     }

@@ -36,6 +36,12 @@ import com.example.induztekprotocolos.ui.theme.Dimens
 
 private data class OpcionMenu(@DrawableRes val icono: Int, val titulo: String, val subtitulo: String, val accion: () -> Unit)
 
+private fun visitasSubtitulo(rol: Rol): String = when (rol) {
+    Rol.INGENIERO -> "Crear visitas y registrar protocolos"
+    Rol.TECNICO -> "Visitas a las que fuiste asignado"
+    else -> "Consultar visitas y protocolos"
+}
+
 @Composable
 fun InicioScreen(
     usuario: Usuario,
@@ -44,6 +50,8 @@ fun InicioScreen(
     onRevision: () -> Unit,
     onInstrumentos: () -> Unit,
     onMisEquipos: () -> Unit,
+    onPersonal: () -> Unit,
+    onPerfil: () -> Unit,
     onCerrarSesion: () -> Unit
 ) {
     var confirmarSalida by remember { mutableStateOf(false) }
@@ -53,11 +61,14 @@ fun InicioScreen(
             if (PermisosRol.tiene(usuario.rol, Permiso.CONSULTAR_PROPIA_EMPRESA))
                 add(OpcionMenu(R.drawable.ic_historial, "Mis equipos", "Historial de protocolos formalizados de tu empresa", onMisEquipos))
         } else {
-            add(OpcionMenu(R.drawable.ic_ubicacion, "Visitas a terreno", "Crear visitas y registrar protocolos", onVisitas))
+            add(OpcionMenu(R.drawable.ic_ubicacion, "Visitas a terreno", visitasSubtitulo(usuario.rol), onVisitas))
             if (PermisosRol.tiene(usuario.rol, Permiso.FORMALIZAR_OBSERVAR))
                 add(OpcionMenu(R.drawable.ic_check, "Revisión de protocolos", "$pendientesRevision pendiente(s) de formalizar u observar", onRevision))
             add(OpcionMenu(R.drawable.ic_instrumento, "Instrumentos", "Calibración y vencimientos", onInstrumentos))
+            if (PermisosRol.tiene(usuario.rol, Permiso.GESTIONAR_PERSONAL))
+                add(OpcionMenu(R.drawable.ic_grupo, "Personal", "Registrar técnicos e ingenieros", onPersonal))
         }
+        add(OpcionMenu(R.drawable.ic_persona, "Mi perfil", "Mis datos y cambio de contraseña", onPerfil))
     }
 
     if (confirmarSalida) {

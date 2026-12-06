@@ -8,6 +8,9 @@ sealed class Ruta(val ruta: String) {
     data object Revision : Ruta("revision")
     data object Instrumentos : Ruta("instrumentos")
     data object MisEquipos : Ruta("mis_equipos")
+    data object Recuperar : Ruta("recuperar")
+    data object Perfil : Ruta("perfil")
+    data object Personal : Ruta("personal")
 
     data object Visita : Ruta("visita/{id}") {
         fun crear(id: Long) = "visita/$id"

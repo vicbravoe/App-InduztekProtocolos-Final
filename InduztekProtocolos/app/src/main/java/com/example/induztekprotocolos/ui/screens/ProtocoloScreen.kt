@@ -1,6 +1,7 @@
 package com.example.induztekprotocolos.ui.screens
 
 import android.app.Activity
+import android.app.Application
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
@@ -83,6 +84,7 @@ import com.example.induztekprotocolos.ui.components.TarjetaSeccion
 import com.example.induztekprotocolos.ui.theme.Dimens
 import com.example.induztekprotocolos.ui.theme.Exito
 import com.example.induztekprotocolos.viewmodel.ProtocoloViewModel
+import com.example.induztekprotocolos.viewmodel.ProtocoloViewModelFactory
 import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -93,7 +95,7 @@ fun ProtocoloScreen(
     usuario: Usuario,
     onVolver: () -> Unit,
     onHistorial: (idEquipo: Long) -> Unit,
-    viewModel: ProtocoloViewModel = viewModel()
+    viewModel: ProtocoloViewModel = viewModel(factory = ProtocoloViewModelFactory(LocalContext.current.applicationContext as Application))
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -271,9 +273,9 @@ fun ProtocoloScreen(
                         TarjetaPrueba(
                             p = p,
                             etiquetas = CatalogoPruebas.parametrosDe(p.prueba.tipoPrueba, vista.equipo.tipo).associate { it.codigo to it.etiqueta },
-                            puedeDefinirResultado = uiState.rol in listOf(Rol.INGENIERO, Rol.JEFE_TECNICO) &&
-                                vista.protocolo.estado == EstadoProtocolo.REGISTRADO_TERRENO &&
-                                p.prueba.realizada && CatalogoPruebas.esManual(p.prueba.tipoPrueba),
+                            puedeDefinirResultado = uiState.rol == Rol.INGENIERO &&
+                                    vista.protocolo.estado == EstadoProtocolo.REGISTRADO_TERRENO &&
+                                    p.prueba.realizada && CatalogoPruebas.esManual(p.prueba.tipoPrueba),
                             onResultado = { viewModel.fijarResultado(p.prueba.id, it) }
                         )
                     }
@@ -334,7 +336,7 @@ private fun TarjetaPrueba(
                 if (p.valorActual != null && p.valorAnterior != null) {
                     Text(
                         "Anterior ${Formato.numero(p.valorAnterior)} → actual ${Formato.numero(p.valorActual)}" +
-                            (p.variacionPct?.let { " (${Formato.porcentaje(it)})" } ?: ""),
+                                (p.variacionPct?.let { " (${Formato.porcentaje(it)})" } ?: ""),
                         style = MaterialTheme.typography.bodySmall
                     )
                     if (p.significativa) Etiqueta("Variación significativa (>25 %)", Color(0xFFC77D12))
